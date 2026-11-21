@@ -21,8 +21,9 @@
  * cannot name a property (same trap as "concept"). Same for the Begin and End roles, renamed
  * beginTaskType / endTaskType: "begin" and "end" are keywords too, from the match family
  * (begin match ... / end match ...), and for EndGR's second shape, renamed insideShape because
- * "inside" is a keyword as well (the inside_clause of a model/concept declaration). The keyword
- * traps met while migrating this file: model, concept, begin, end, inside, in.
+ * "inside" was a keyword as well when this file was migrated (the inside clause, removed from FML
+ * in 3.0 by CORE-F-19). The keyword traps met while migrating this file: model, concept, begin,
+ * end, inside (no longer one), in.
  *
  * MetaModel nests TaskType, Begin, End and the gateways inside ProcessType, so those objects are
  * created IN a ProcessType instance (target.processType.new Begin(), not new Begin()).
