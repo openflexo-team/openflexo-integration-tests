@@ -152,7 +152,7 @@ public model MetaModel {
 		}
 	}
 
-	/** Instance level, single-typed: a Process is a ProcessType, a Task is a TaskType. */
+	/** Instance level, single-typed: a Process is a ProcessType (a Task, nested in its Process, cannot extend this root concept: CORE-D-96). */
 	public abstract concept Instance extends ModelingElement {
 
 		create(String name) {
@@ -443,7 +443,11 @@ public model MetaModel {
 		// -----------------------------------------------------------------------------------
 
 		/** A step of the process definition, with who may perform it and what it handles. */
-		public concept TaskType extends Type {
+		@Renderer(name)
+		public concept TaskType {
+			// Members of ModelingElement, redeclared: a nested concept cannot extend a root one (CORE-D-96)
+			String name;
+			Date lastUpdated;
 
 			Actor creator with ConceptInstance(virtualModelInstance=container.container);
 			ActorType[0,*] allowedActorTypes with ConceptInstance(virtualModelInstance=container.container);
@@ -454,11 +458,16 @@ public model MetaModel {
 			boolean isCritical;
 
 			create(String name) {
-				super(name);
+				this.name = name;
+				this.update();
 				isCritical = false;
 			}
 
 			delete() {
+			}
+
+			public void update() {
+				lastUpdated = new Date();
 			}
 
 			public void setCreator(Actor creator) {
@@ -578,13 +587,22 @@ public model MetaModel {
 		 * Control-flow node. execute() is re-evaluated on the running Process every time a task
 		 * finishes; each subclass decides which downstream tasks that enables.
 		 */
-		public abstract concept Gateway extends Type {
+		@Renderer(name)
+		public abstract concept Gateway {
+			// Members of ModelingElement, redeclared: a nested concept cannot extend a root one (CORE-D-96)
+			String name;
+			Date lastUpdated;
 
 			create(String name) {
-				super(name);
+				this.name = name;
+				this.update();
 			}
 
 			delete() {
+			}
+
+			public void update() {
+				lastUpdated = new Date();
 			}
 
 			public void execute(Process process) {
@@ -862,7 +880,10 @@ public model MetaModel {
 
 		/** One step of a running process. */
 		@Renderer(name)
-		public concept Task extends Instance {
+		public concept Task {
+			// Members of ModelingElement, redeclared: a nested concept cannot extend a root one (CORE-D-96)
+			String name;
+			Date lastUpdated;
 
 			TaskType type with ConceptInstance(virtualModelInstance=container.container);
 			Actor[0,*] performingActors with ConceptInstance(virtualModelInstance=container.container);
@@ -874,13 +895,18 @@ public model MetaModel {
 			boolean completed;
 
 			create(String name, TaskType taskType) {
-				super(name);
+				this.name = name;
+				this.update();
 				type = taskType;
 				isActive = false;
 				completed = false;
 			}
 
 			delete() {
+			}
+
+			public void update() {
+				lastUpdated = new Date();
 			}
 
 			/** A plain task waits for somebody to perform it. */
