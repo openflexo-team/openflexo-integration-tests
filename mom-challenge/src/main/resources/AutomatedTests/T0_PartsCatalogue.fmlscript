@@ -1,0 +1,22 @@
+// The parts catalogue read through the VIM4 pattern, then a mass revised and saved (ES.1, on the manufacturer side).
+catalogueVM = load -r ["http://openflexo.org/mom-challenge/FML/PartsCatalogue.fml"];
+assert catalogueVM != null;
+ontology = load -r ["http://www.example.com/satellite"];
+assert ontology != null;
+service ResourceCenterService add_temp_rc;
+catalogue = new PartsCatalogue(ontology) with (name="catalogue");
+assert catalogue != null;
+assert catalogue.componentCount() == 6;
+assert catalogue.getComponent("T001") != null;
+assert catalogue.getComponent("T001").partType() == "Thruster";
+assert catalogue.getMass("T001") == 85.0;
+assert catalogue.getMass("SP001") == 55.0;
+assert catalogue.getMass("ANT001") == 22.0;
+assert catalogue.getMass("ANT002") == 15.0;
+assert catalogue.getMass("AC001") == 12.0;
+assert catalogue.getMass("CC001") == 8.0;
+newMass = catalogue.setMass("T001", 95.0);
+assert newMass == 95.0;
+assert catalogue.getMass("T001") == 95.0;
+saved = catalogue.saveCatalogue();
+assert saved == "http://www.example.com/satellite";

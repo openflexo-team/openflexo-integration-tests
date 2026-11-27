@@ -1,0 +1,98 @@
+use org.openflexo.ta.csv.CSVModelSlot as CSV;
+
+import org.openflexo.ta.csv.model.CSVDocument;
+import org.openflexo.ta.csv.model.CSVRow;
+import java.util.List;
+import java.lang.String;
+import java.lang.Double;
+
+/**
+ * The requirements specification (requirements.csv), read only: one Requirement per row. A requirement constrains a
+ * named parameter (a field of the bill of materials) with an operator and a threshold.
+ */
+@URI("http://openflexo.org/mom-challenge/FML/Requirements.fml")
+@Author("Openflexo")
+public model Requirements {
+
+	CSVDocument requirements with CSV::CSVModelSlot();
+
+	create(required CSVDocument document) {
+		connect requirements using document.resource;
+		for (CSVRow row : requirements.rows) {
+			Requirement created = new Requirement(row);
+		}
+	}
+
+	public List<Requirement> all() {
+		return select Requirement from this;
+	}
+
+	public int requirementCount() {
+		List<Requirement> all = select Requirement from this;
+		return all.size;
+	}
+
+	public Requirement getRequirement(String id) {
+		return select unique Requirement from this where (selected.id() == id);
+	}
+
+	public concept Requirement {
+
+		CSVRow row;
+
+		create(CSVRow aRow) {
+			row = aRow;
+		}
+
+		public String id() {
+			return row.getCellValue("RequirementID");
+		}
+
+		public String description() {
+			return row.getCellValue("Description");
+		}
+
+		public String parameter() {
+			return row.getCellValue("Parameter");
+		}
+
+		public String operator() {
+			return row.getCellValue("Operator");
+		}
+
+		public Double threshold() {
+			return Double.parseDouble(row.getCellValue("Value"));
+		}
+
+		public String unit() {
+			return row.getCellValue("Unit");
+		}
+
+		/** The constraint as the report writes it, e.g. "<= 350". */
+		public String constraint() {
+			return this.operator() + " " + row.getCellValue("Value");
+		}
+
+		public boolean isSatisfiedBy(Double actual) {
+			if (this.operator() == "<=") {
+				return actual <= this.threshold();
+			}
+			if (this.operator() == "<") {
+				return actual < this.threshold();
+			}
+			if (this.operator() == ">=") {
+				return actual >= this.threshold();
+			}
+			if (this.operator() == ">") {
+				return actual > this.threshold();
+			}
+			return actual == this.threshold();
+		}
+
+		delete() {
+		}
+	}
+
+	delete() {
+	}
+}

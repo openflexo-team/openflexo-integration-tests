@@ -1,0 +1,27 @@
+// Baseline (v1): the five artefacts federated as they are; the federation finds them consistent.
+satAlphaVM = load -r ["http://openflexo.org/mom-challenge/FML/SatAlpha.fml"];
+assert satAlphaVM != null;
+ontology = load -r ["http://www.example.com/satellite"];
+bomDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/bom.json"];
+networkDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/comm-network.json"];
+requirementsDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/requirements.csv"];
+reportDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/report.docx"];
+service ResourceCenterService add_temp_rc;
+sat = new SatAlpha(ontology, bomDocument, networkDocument, requirementsDocument, reportDocument) with (name="satAlpha");
+assert sat != null;
+assert sat.catalogue.componentCount() == 6;
+assert sat.bom.entryCount() == 5;
+assert sat.bom.getEntry("T001").quantity() == 2;
+assert sat.bom.getEntry("T001").massPerUnit() == 85.0;
+assert sat.bom.declaredTotalMass() == 322.0;
+assert sat.bom.computedTotalMass() == 322.0;
+assert sat.comms.nodeCount() == 2;
+assert sat.comms.linkCount() == 1;
+assert sat.comms.getNode("Antenna").partType() == "ANT001";
+assert sat.requirements.requirementCount() == 1;
+assert sat.requirements.getRequirement("REQ001").threshold() == 350.0;
+assert sat.requirementStatus("REQ001") == "SATISFIED";
+assert sat.report.fieldValue("Actual Value") == "322.0";
+assert sat.report.fieldValue("Status") == "SATISFIED";
+impacts = sat.synchronize();
+assert impacts == 0;

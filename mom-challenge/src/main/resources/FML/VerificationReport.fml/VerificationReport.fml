@@ -1,0 +1,52 @@
+use org.openflexo.technologyadapter.docx.DocXModelSlot as DOCX;
+
+import org.openflexo.technologyadapter.docx.model.DocXDocument;
+import org.openflexo.technologyadapter.docx.model.DocXParagraph;
+import java.lang.String;
+
+/**
+ * The verification report (report.docx, the Word equivalent of report.md the organisers provide). The document is a
+ * sequence of "Key: value" paragraphs; a field is found by its key, and only its value is rewritten, so the rest of
+ * the document - styles included - is left as the verification engineer wrote it.
+ */
+@URI("http://openflexo.org/mom-challenge/FML/VerificationReport.fml")
+@Author("Openflexo")
+public model VerificationReport {
+
+	DocXDocument report with DocXModelSlot();
+
+	create(required DocXDocument document) {
+		connect report using document.resource;
+	}
+
+	public DocXParagraph field(String key) {
+		for (int i = 0; i < report.rootElements.size; i++) {
+			if (report.rootElements.get(i) instanceof DocXParagraph) {
+				DocXParagraph paragraph = (DocXParagraph) report.rootElements.get(i);
+				if (paragraph.rawText.startsWith(key + ":")) {
+					return paragraph;
+				}
+			}
+		}
+		return null;
+	}
+
+	public String fieldValue(String key) {
+		DocXParagraph paragraph = this.field(key);
+		return paragraph.rawText.substring(key.length() + 1).trim();
+	}
+
+	public String setFieldValue(String key, String value) {
+		DocXParagraph paragraph = this.field(key);
+		paragraph.rawText = key + ": " + value;
+		return this.fieldValue(key);
+	}
+
+	public String saveReport() {
+		report.resource.save();
+		return report.resource.getURI();
+	}
+
+	delete() {
+	}
+}

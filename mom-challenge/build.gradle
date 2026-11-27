@@ -1,0 +1,25 @@
+// MoM Challenge 2026 - Satellite Configuration (https://mom2026.wp.imt.fr/mom-challenge/).
+//
+// Self-contained use-case project: it carries BOTH its resource center (src/main/resources,
+// declared by META-INF/resourceCenters with base URI http://openflexo.org/mom-challenge)
+// AND the tests that exercise it (src/test/java). The challenge inputs, as downloaded, are in
+// inputs/ (outside the resource center); see inputs/SOURCE.md.
+//
+// The prototype federates the five artefacts of the challenge in their own formats: the parts
+// catalogue (OWL), the bill of materials and the network topology (JSON), the requirements (CSV)
+// and the verification report (DocX, the equivalent the organisers provide for report.md).
+
+dependencies {
+    testImplementation testUtils()
+    testImplementation flexoFoundation()
+    testImplementation flexoFoundationTest()
+    testImplementation fmlCli()
+    testImplementation fmlCliTest()
+    testImplementation owlConnector()
+    testRuntimeOnly owlConnectorRc()
+    testImplementation jsonConnector()
+    testImplementation csvConnector()
+    testImplementation docxConnector()
+    // SavedArtefactsTest compares the saved bom.json and comm-network.json with the v2 of the organisers
+    testImplementation jacksonDatabind()
+}

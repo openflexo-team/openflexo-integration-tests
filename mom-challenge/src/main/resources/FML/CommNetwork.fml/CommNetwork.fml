@@ -1,0 +1,171 @@
+use org.openflexo.ta.json.JSONModelSlot as JSON;
+
+import org.openflexo.ta.json.model.JSONDocument;
+import org.openflexo.ta.json.model.JSONNode;
+import java.util.HashMap;
+import java.util.List;
+import java.lang.String;
+
+/**
+ * The network topology of the communications engineer (comm-network.json): the view of the communications subsystem
+ * (MT.2). It is typed by this VirtualModel (CommNode, CommLink), filtered by construction (only the components the
+ * communications team declares), and edited through its own behaviours: renaming a node keeps the links that refer
+ * to it, adding a node adds the component in the file.
+ */
+@URI("http://openflexo.org/mom-challenge/FML/CommNetwork.fml")
+@Author("Openflexo")
+public model CommNetwork {
+
+	JSONDocument network with JSONModelSlot();
+
+	create(required JSONDocument document) {
+		connect network using document.resource;
+		this.synchronize();
+	}
+
+	public JSONNode nodesNode() {
+		return network.rootNode.getNodeWithKey("nodes");
+	}
+
+	public JSONNode linksNode() {
+		return network.rootNode.getNodeWithKey("links");
+	}
+
+	public int synchronize() {
+		JSONNode nodes = this.nodesNode();
+		for (int i = 0; i < nodes.children.size; i++) {
+			JSONNode node = nodes.getArrayElementAt(i);
+			if (this.getNodeByType(node.getNodeWithKey("type").node.asText) == null) {
+				CommNode created = new CommNode(node);
+			}
+		}
+		JSONNode links = this.linksNode();
+		for (int i = 0; i < links.children.size; i++) {
+			JSONNode link = links.getArrayElementAt(i);
+			if (this.getLinkByNode(link) == null) {
+				CommLink created = new CommLink(link);
+			}
+		}
+		return this.nodeCount();
+	}
+
+	public List<CommNode> nodes() {
+		return select CommNode from this;
+	}
+
+	public int nodeCount() {
+		List<CommNode> all = select CommNode from this;
+		return all.size;
+	}
+
+	public int linkCount() {
+		List<CommLink> all = select CommLink from this;
+		return all.size;
+	}
+
+	public CommNode getNode(String componentId) {
+		return select unique CommNode from this where (selected.componentId() == componentId);
+	}
+
+	public CommNode getNodeByType(String type) {
+		return select unique CommNode from this where (selected.partType() == type);
+	}
+
+	public CommLink getLinkByNode(JSONNode link) {
+		return select unique CommLink from this where (selected.node == link);
+	}
+
+	public CommLink getLink(String source, String target) {
+		return select unique CommLink from this where (selected.source() == source && selected.target() == target);
+	}
+
+	/** ES.2: rename a component of the view; the links that refer to it follow. */
+	public String renameNode(String oldId, String newId) {
+		CommNode renamed = this.getNode(oldId);
+		for (CommLink link : select CommLink from this) {
+			if (link.source() == oldId) {
+				link.node.createNode("source", newId);
+			}
+			if (link.target() == oldId) {
+				link.node.createNode("target", newId);
+			}
+		}
+		renamed.node.createNode("component_id", newId);
+		return renamed.componentId();
+	}
+
+	/** ES.2: add a component to the view. */
+	public CommNode addNode(String componentId, String type, String role) {
+		JSONNode node = this.nodesNode().addArrayElement(new HashMap());
+		node.createNode("component_id", componentId);
+		node.createNode("type", type);
+		node.createNode("role", role);
+		return new CommNode(node);
+	}
+
+	public CommLink addLink(String source, String target, String linkType, String protocol) {
+		JSONNode link = this.linksNode().addArrayElement(new HashMap());
+		link.createNode("source", source);
+		link.createNode("target", target);
+		link.createNode("type", linkType);
+		link.createNode("protocol", protocol);
+		return new CommLink(link);
+	}
+
+	public String saveNetwork() {
+		network.resource.save();
+		return network.resource.getURI();
+	}
+
+	public concept CommNode {
+
+		JSONNode node;
+
+		create(JSONNode aNode) {
+			node = aNode;
+		}
+
+		public String componentId() {
+			return node.getNodeWithKey("component_id").node.asText;
+		}
+
+		/** The catalogue identifier of the part (ANT001...), which the bill of materials calls its type. */
+		public String partType() {
+			return node.getNodeWithKey("type").node.asText;
+		}
+
+		public String role() {
+			return node.getNodeWithKey("role").node.asText;
+		}
+
+		delete() {
+		}
+	}
+
+	public concept CommLink {
+
+		JSONNode node;
+
+		create(JSONNode aNode) {
+			node = aNode;
+		}
+
+		public String source() {
+			return node.getNodeWithKey("source").node.asText;
+		}
+
+		public String target() {
+			return node.getNodeWithKey("target").node.asText;
+		}
+
+		public String protocol() {
+			return node.getNodeWithKey("protocol").node.asText;
+		}
+
+		delete() {
+		}
+	}
+
+	delete() {
+	}
+}

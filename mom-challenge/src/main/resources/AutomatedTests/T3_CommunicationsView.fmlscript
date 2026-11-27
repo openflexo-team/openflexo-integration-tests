@@ -1,0 +1,34 @@
+// MT.2 (ES.2): in the communications view, ANT001 is renamed AntennaPrimary and a backup antenna ANT002 is added.
+satAlphaVM = load -r ["http://openflexo.org/mom-challenge/FML/SatAlpha.fml"];
+assert satAlphaVM != null;
+ontology = load -r ["http://www.example.com/satellite"];
+bomDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/bom.json"];
+networkDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/comm-network.json"];
+requirementsDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/requirements.csv"];
+reportDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/report.docx"];
+service ResourceCenterService add_temp_rc;
+sat = new SatAlpha(ontology, bomDocument, networkDocument, requirementsDocument, reportDocument) with (name="satAlpha");
+assert sat != null;
+renamed = sat.comms.renameNode("Antenna", "AntennaPrimary");
+assert renamed == "AntennaPrimary";
+assert sat.comms.getNode("Antenna") == null;
+assert sat.comms.getLink("Controller", "AntennaPrimary") != null;
+backup = sat.comms.addNode("AntennaBackup", "ANT002", "backup_transceiver");
+assert backup != null;
+link = sat.comms.addLink("Controller", "AntennaBackup", "rf_connection", "X-band");
+assert link != null;
+assert sat.comms.nodeCount() == 3;
+assert sat.comms.linkCount() == 2;
+// The rename does not concern the bill of materials (it lists parts by catalogue identifier), the new part does.
+impacts = sat.synchronize();
+assert sat.bom.entryCount() == 6;
+assert sat.bom.getEntry("ANT002").quantity() == 1;
+assert sat.bom.getEntry("ANT002").massPerUnit() == 15.0;
+assert sat.bom.declaredTotalMass() == 337.0;
+assert sat.report.fieldValue("Actual Value") == "337.0";
+assert sat.report.fieldValue("Status") == "SATISFIED";
+assert impacts == 4;
+assert sat.getImpact(1, "comm-network.json", "AntennaBackup", "nodes").depth() == 0;
+assert sat.getImpact(1, "bom.json", "ANT002", "components").depth() == 1;
+again = sat.synchronize();
+assert again == 0;

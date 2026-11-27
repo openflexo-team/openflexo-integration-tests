@@ -1,0 +1,229 @@
+/**
+ * MoM Challenge 2026 - SatAlpha: the federation of the five artefacts of the satellite configuration.
+ *
+ * Each artefact stays in its own format and its own tool, and is seen through a VirtualModel of its own
+ * (PartsCatalogue over catalogue.owl, BillOfMaterials over bom.json, CommNetwork over comm-network.json, Requirements
+ * over requirements.csv, VerificationReport over report.docx). SatAlpha holds an instance of each and the relations
+ * between them, which none of them holds:
+ *
+ *   - a BOM entry, a catalogue component and a communications node are the same part when they share its catalogue
+ *     identifier (T001, ANT001...);
+ *   - the mass per unit of a BOM entry is the mass of its part in the catalogue;
+ *   - calculated_total_mass_kg is the sum of quantity x mass per unit;
+ *   - every component of the communications view is in the bill of materials;
+ *   - the report states, for each requirement, the value of its parameter and whether the requirement holds.
+ *
+ * Propagation is explicit: synchronize() restores these relations, writing into the artefacts only what is out of
+ * line, and records each write as an Impact (MT.1.6). Impacts are linked to the impacts that caused them, so a run
+ * gives a graph: catalogue mass -> BOM mass -> total -> requirement status -> report. Each run has its number, so the
+ * graphs of successive changes are kept side by side (MT.1.7). Nothing is saved until save() is called.
+ */
+
+use org.openflexo.foundation.fml.rt.FMLRTModelSlot as FMLRT;
+
+import org.openflexo.technologyadapter.owl.model.OWLOntology;
+import org.openflexo.ta.json.model.JSONDocument;
+import org.openflexo.ta.csv.model.CSVDocument;
+import org.openflexo.technologyadapter.docx.model.DocXDocument;
+import java.util.List;
+import java.lang.String;
+import java.lang.Double;
+
+import ["http://openflexo.org/mom-challenge/FML/PartsCatalogue.fml"];
+import ["http://openflexo.org/mom-challenge/FML/BillOfMaterials.fml"];
+import ["http://openflexo.org/mom-challenge/FML/CommNetwork.fml"];
+import ["http://openflexo.org/mom-challenge/FML/Requirements.fml"];
+import ["http://openflexo.org/mom-challenge/FML/VerificationReport.fml"];
+
+@URI("http://openflexo.org/mom-challenge/FML/SatAlpha.fml")
+@Author("Openflexo")
+public model SatAlpha {
+
+	PartsCatalogue catalogue with ModelInstance();
+	BillOfMaterials bom with ModelInstance();
+	CommNetwork comms with ModelInstance();
+	Requirements requirements with ModelInstance();
+	VerificationReport report with ModelInstance();
+
+	/** Number of the last synchronization run */
+	int lastRun;
+
+	create(required OWLOntology ontology, required JSONDocument bomDocument, required JSONDocument networkDocument,
+			required CSVDocument requirementsDocument, required DocXDocument reportDocument) {
+		catalogue = new PartsCatalogue(ontology) with (name="catalogue");
+		bom = new BillOfMaterials(bomDocument) with (name="bom");
+		comms = new CommNetwork(networkDocument) with (name="comms");
+		requirements = new Requirements(requirementsDocument) with (name="requirements");
+		report = new VerificationReport(reportDocument) with (name="report");
+		lastRun = 0;
+	}
+
+	/** The value of a requirement parameter: a field of the bill of materials. */
+	public Double parameterValue(String parameter) {
+		if (parameter == "calculated_total_mass_kg") {
+			return bom.declaredTotalMass();
+		}
+		return null;
+	}
+
+	/** Restore the relations of the federation; returns the number of impacts of this run. */
+	public int synchronize() {
+		lastRun = lastRun + 1;
+		List<Impact> entryImpacts = this.propagateCommunicationsView();
+		List<Impact> massImpacts = this.propagateCatalogueMasses();
+		entryImpacts.addAll(massImpacts);
+		Impact totalImpact = this.updateTotalMass(entryImpacts);
+		this.verifyRequirements(totalImpact);
+		return this.impactCount(lastRun);
+	}
+
+	/** MT.2: a component of the communications view that the bill of materials does not list is added to it. */
+	public List<Impact> propagateCommunicationsView() {
+		List<Impact> impacts = new java.util.ArrayList();
+		for (CommNode node : comms.nodes()) {
+			if (bom.getEntry(node.partType()) == null) {
+				BomEntry added = bom.addEntry(node.partType(), 1, catalogue.getMass(node.partType()));
+				Impact cause = new Impact(lastRun, "comm-network.json", node.componentId(), "nodes", "", node.partType(), null);
+				Impact impact = new Impact(lastRun, "bom.json", node.partType(), "components", "", "1 x " + added.massPerUnit() + " kg", cause);
+				impacts.add(impact);
+			}
+		}
+		return impacts;
+	}
+
+	/** MT.1: the mass per unit of every BOM entry follows the mass of its part in the catalogue. */
+	public List<Impact> propagateCatalogueMasses() {
+		List<Impact> impacts = new java.util.ArrayList();
+		for (BomEntry entry : bom.entries()) {
+			Double catalogueMass = catalogue.getMass(entry.type);
+			if (entry.massPerUnit() != catalogueMass) {
+				String previous = "" + entry.massPerUnit();
+				entry.setMassPerUnit(catalogueMass);
+				Impact cause = new Impact(lastRun, "catalogue.owl", entry.type, "hasDoubleNumber", previous, "" + catalogueMass, null);
+				Impact impact = new Impact(lastRun, "bom.json", entry.type, "mass_kg_per_unit", previous, "" + catalogueMass, cause);
+				impacts.add(impact);
+			}
+		}
+		return impacts;
+	}
+
+	/** MT.3: calculated_total_mass_kg is recomputed when it no longer is the sum of the entries. */
+	public Impact updateTotalMass(List<Impact> causes) {
+		Double total = bom.computedTotalMass();
+		if (bom.declaredTotalMass() != total) {
+			String previous = "" + bom.declaredTotalMass();
+			bom.setDeclaredTotalMass(total);
+			Impact impact = new Impact(lastRun, "bom.json", "SatAlpha", "calculated_total_mass_kg", previous, "" + total, null);
+			for (Impact cause : causes) {
+				impact.causes.add(cause);
+			}
+			return impact;
+		}
+		return null;
+	}
+
+	/** MT.3: each requirement is evaluated, and the report states its actual value and status. */
+	public int verifyRequirements(Impact totalImpact) {
+		int written = 0;
+		for (Requirement requirement : requirements.all()) {
+			Double actual = this.parameterValue(requirement.parameter());
+			String status = "NOT SATISFIED";
+			if (requirement.isSatisfiedBy(actual)) {
+				status = "SATISFIED";
+			}
+			if (report.fieldValue("Requirement ID") == requirement.id()) {
+				if (report.fieldValue("Actual Value") != "" + actual) {
+					String previous = report.fieldValue("Actual Value");
+					report.setFieldValue("Actual Value", "" + actual);
+					Impact impact = new Impact(lastRun, "report.docx", requirement.id(), "Actual Value", previous, "" + actual, totalImpact);
+					written = written + 1;
+				}
+				if (report.fieldValue("Status") != status) {
+					String previous = report.fieldValue("Status");
+					report.setFieldValue("Status", status);
+					Impact impact = new Impact(lastRun, "report.docx", requirement.id(), "Status", previous, status, totalImpact);
+					written = written + 1;
+				}
+			}
+		}
+		return written;
+	}
+
+	/** MT.3.6: impact analysis by query - the status of a requirement, computed from the models, whatever the report says. */
+	public String requirementStatus(String requirementId) {
+		Requirement requirement = requirements.getRequirement(requirementId);
+		if (requirement.isSatisfiedBy(this.parameterValue(requirement.parameter()))) {
+			return "SATISFIED";
+		}
+		return "NOT SATISFIED";
+	}
+
+	public List<Impact> impacts(int aRun) {
+		return select Impact from this where (selected.run == aRun);
+	}
+
+	public int impactCount(int aRun) {
+		List<Impact> all = select Impact from this where (selected.run == aRun);
+		return all.size;
+	}
+
+	public Impact getImpact(int aRun, String artefact, String element, String feature) {
+		return select unique Impact from this where (selected.run == aRun && selected.artefact == artefact
+				&& selected.element == element && selected.feature == feature);
+	}
+
+	/** Save the artefacts a synchronization may have changed, each in its own format. */
+	public String save() {
+		catalogue.saveCatalogue();
+		bom.saveBom();
+		comms.saveNetwork();
+		report.saveReport();
+		return "saved";
+	}
+
+	/** A write into an artefact, done by a synchronization run, or the change that triggered one. */
+	public concept Impact {
+
+		int run;
+		String artefact;
+		String element;
+		String feature;
+		String oldValue;
+		String newValue;
+		Impact[0,*] causes;
+
+		create(int aRun, String anArtefact, String anElement, String aFeature, String anOldValue, String aNewValue, Impact aCause) {
+			run = aRun;
+			artefact = anArtefact;
+			element = anElement;
+			feature = aFeature;
+			oldValue = anOldValue;
+			newValue = aNewValue;
+			if (aCause != null) {
+				causes.add(aCause);
+			}
+		}
+
+		/** The impact as a line of text: "bom.json T001.mass_kg_per_unit 85.0 -> 95.0". */
+		public String describe() {
+			return artefact + " " + element + "." + feature + " " + oldValue + " -> " + newValue;
+		}
+
+		/** Depth of the chain of causes that leads to this impact (0 for a change that caused the run). */
+		public int depth() {
+			int deepest = 0;
+			for (Impact cause : causes) {
+				if (cause.depth() + 1 > deepest) {
+					deepest = cause.depth() + 1;
+				}
+			}
+			return deepest;
+		}
+
+		delete() {
+		}
+	}
+
+	delete() {
+	}
+}

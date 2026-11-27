@@ -1,0 +1,31 @@
+// MT.1 (ES.1): the manufacturer revises the mass of thruster T001 in the catalogue, 85.0 -> 95.0 kg.
+satAlphaVM = load -r ["http://openflexo.org/mom-challenge/FML/SatAlpha.fml"];
+assert satAlphaVM != null;
+ontology = load -r ["http://www.example.com/satellite"];
+bomDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/bom.json"];
+networkDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/comm-network.json"];
+requirementsDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/requirements.csv"];
+reportDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/report.docx"];
+service ResourceCenterService add_temp_rc;
+sat = new SatAlpha(ontology, bomDocument, networkDocument, requirementsDocument, reportDocument) with (name="satAlpha");
+assert sat != null;
+newMass = sat.catalogue.setMass("T001", 95.0);
+assert newMass == 95.0;
+// Propagation is explicit: nothing moved yet in the bill of materials.
+assert sat.bom.getEntry("T001").massPerUnit() == 85.0;
+impacts = sat.synchronize();
+assert sat.bom.getEntry("T001").massPerUnit() == 95.0;
+assert sat.bom.declaredTotalMass() == 342.0;
+assert sat.requirementStatus("REQ001") == "SATISFIED";
+assert sat.report.fieldValue("Actual Value") == "342.0";
+assert sat.report.fieldValue("Status") == "SATISFIED";
+// The impacts of the run: the change, the BOM mass, the total, the report value (the status did not change).
+assert impacts == 4;
+assert sat.getImpact(1, "catalogue.owl", "T001", "hasDoubleNumber").depth() == 0;
+assert sat.getImpact(1, "bom.json", "T001", "mass_kg_per_unit").describe() == "bom.json T001.mass_kg_per_unit 85.0 -> 95.0";
+assert sat.getImpact(1, "bom.json", "SatAlpha", "calculated_total_mass_kg").depth() == 2;
+assert sat.getImpact(1, "report.docx", "REQ001", "Actual Value").depth() == 3;
+assert sat.getImpact(1, "report.docx", "REQ001", "Status") == null;
+// Synchronization is idempotent.
+again = sat.synchronize();
+assert again == 0;

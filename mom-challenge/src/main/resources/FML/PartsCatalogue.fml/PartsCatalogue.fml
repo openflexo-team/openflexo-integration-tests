@@ -1,0 +1,117 @@
+use org.openflexo.technologyadapter.owl.OWLModelSlot as OWL;
+
+import org.openflexo.technologyadapter.owl.model.OWLOntology;
+import org.openflexo.technologyadapter.owl.model.OWLIndividual;
+import org.openflexo.foundation.ontology.IFlexoOntologyDataProperty;
+import org.openflexo.foundation.ontology.IFlexoOntologyObjectProperty;
+import org.openflexo.technologyadapter.owl.model.DataPropertyStatement;
+import org.openflexo.technologyadapter.owl.model.ObjectPropertyStatement;
+import java.lang.String;
+import java.lang.Double;
+
+/**
+ * The parts catalogue of the manufacturer (catalogue.owl), as it is: an OWL ontology whose masses follow the VIM4
+ * metrology pattern. Nothing is copied: a CatalogueComponent points at its OWL individual, and its mass is read and
+ * written through the chain component <- characterizes <- quantity <- isAttributedTo <- value.hasDoubleNumber.
+ */
+@URI("http://openflexo.org/mom-challenge/FML/PartsCatalogue.fml")
+@Author("Openflexo")
+public model PartsCatalogue {
+
+	OWLOntology catalogue with OWLModelSlot();
+
+	create(required OWLOntology ontology) {
+		connect catalogue using ontology.resource;
+		this.synchronize();
+	}
+
+	/** One CatalogueComponent per individual carrying a componentID; returns how many there are. */
+	public int synchronize() {
+		IFlexoOntologyDataProperty componentIdProperty = catalogue.getDataProperty("http://www.example.com/satellite#componentID");
+		for (OWLIndividual individual : catalogue.individuals) {
+			DataPropertyStatement idStatement = individual.getDataPropertyStatement(componentIdProperty);
+			if (idStatement != null) {
+				if (this.getComponent(idStatement.stringValue) == null) {
+					CatalogueComponent created = new CatalogueComponent(idStatement.stringValue, individual);
+				}
+			}
+		}
+		return this.componentCount();
+	}
+
+	public int componentCount() {
+		List<CatalogueComponent> all = select CatalogueComponent from this;
+		return all.size;
+	}
+
+	public CatalogueComponent getComponent(String componentId) {
+		return select unique CatalogueComponent from this where (selected.componentId == componentId);
+	}
+
+	public Double getMass(String componentId) {
+		CatalogueComponent component = this.getComponent(componentId);
+		return component.getMass();
+	}
+
+	/** ES.1 / MT.1: the manufacturer revises the mass of a part. */
+	public Double setMass(String componentId, Double mass) {
+		CatalogueComponent component = this.getComponent(componentId);
+		return component.setMass(mass);
+	}
+
+	public String saveCatalogue() {
+		catalogue.resource.save();
+		return catalogue.resource.getURI();
+	}
+
+	public concept CatalogueComponent {
+
+		String componentId;
+		OWLIndividual individual;
+
+		create(String anId, OWLIndividual anIndividual) {
+			componentId = anId;
+			individual = anIndividual;
+		}
+
+		/** The type of the part: the class of its individual in the catalogue (Thruster, Antenna...). */
+		public String partType() {
+			return individual.types.get(0).name;
+		}
+
+		/** The UnitaryQuantityValue holding the mass of this component, following the VIM4 pattern. */
+		public OWLIndividual massValue() {
+			IFlexoOntologyObjectProperty characterizes = catalogue.getObjectProperty("http://bipm.org/jcgm/vim4#characterizes");
+			IFlexoOntologyObjectProperty isAttributedTo = catalogue.getObjectProperty("http://bipm.org/jcgm/vim4#isAttributedTo");
+			for (OWLIndividual quantity : catalogue.individuals) {
+				ObjectPropertyStatement characterized = quantity.getObjectPropertyStatement(characterizes);
+				if (characterized != null && characterized.statementObject == individual) {
+					for (OWLIndividual value : catalogue.individuals) {
+						ObjectPropertyStatement attributed = value.getObjectPropertyStatement(isAttributedTo);
+						if (attributed != null && attributed.statementObject == quantity) {
+							return value;
+						}
+					}
+				}
+			}
+			return null;
+		}
+
+		public Double getMass() {
+			IFlexoOntologyDataProperty hasDoubleNumber = catalogue.getDataProperty("http://bipm.org/jcgm/vim4#hasDoubleNumber");
+			return this.massValue().getDataPropertyStatement(hasDoubleNumber).doubleValue;
+		}
+
+		public Double setMass(Double mass) {
+			IFlexoOntologyDataProperty hasDoubleNumber = catalogue.getDataProperty("http://bipm.org/jcgm/vim4#hasDoubleNumber");
+			this.massValue().getDataPropertyStatement(hasDoubleNumber).setDoubleValue(mass);
+			return this.getMass();
+		}
+
+		delete() {
+		}
+	}
+
+	delete() {
+	}
+}

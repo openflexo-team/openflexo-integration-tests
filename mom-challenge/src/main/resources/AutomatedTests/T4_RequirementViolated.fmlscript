@@ -1,0 +1,49 @@
+// MT.3 (ES.1 + ES.2): both changes, one synchronization -> 357.0 kg, REQ001 violated. The result is compared
+// with the v2 artefacts of the organisers, then saved in the formats of the tools.
+satAlphaVM = load -r ["http://openflexo.org/mom-challenge/FML/SatAlpha.fml"];
+assert satAlphaVM != null;
+ontology = load -r ["http://www.example.com/satellite"];
+bomDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/bom.json"];
+networkDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/comm-network.json"];
+requirementsDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/requirements.csv"];
+reportDocument = load -r ["http://openflexo.org/mom-challenge/workspace/v1/report.docx"];
+service ResourceCenterService add_temp_rc;
+sat = new SatAlpha(ontology, bomDocument, networkDocument, requirementsDocument, reportDocument) with (name="satAlpha");
+assert sat != null;
+newMass = sat.catalogue.setMass("T001", 95.0);
+renamed = sat.comms.renameNode("Antenna", "AntennaPrimary");
+backup = sat.comms.addNode("AntennaBackup", "ANT002", "backup_transceiver");
+link = sat.comms.addLink("Controller", "AntennaBackup", "rf_connection", "X-band");
+impacts = sat.synchronize();
+assert sat.bom.declaredTotalMass() == 357.0;
+assert sat.bom.computedTotalMass() == 357.0;
+assert sat.requirementStatus("REQ001") == "NOT SATISFIED";
+assert sat.report.fieldValue("Actual Value") == "357.0";
+assert sat.report.fieldValue("Status") == "NOT SATISFIED";
+// change + entry for ANT002 and for T001, the total, the report value and status
+assert impacts == 7;
+assert sat.getImpact(1, "report.docx", "REQ001", "Status").newValue == "NOT SATISFIED";
+assert sat.getImpact(1, "report.docx", "REQ001", "Status").depth() == 3;
+
+// The v2 state of the organisers, read through the same VirtualModels.
+bomExpected = load -r ["http://openflexo.org/mom-challenge/workspace/expected/bom.json"];
+networkExpected = load -r ["http://openflexo.org/mom-challenge/workspace/expected/comm-network.json"];
+reportExpected = load -r ["http://openflexo.org/mom-challenge/workspace/expected/report.docx"];
+expectedBom = new BillOfMaterials(bomExpected) with (name="expectedBom");
+expectedComms = new CommNetwork(networkExpected) with (name="expectedComms");
+expectedReport = new VerificationReport(reportExpected) with (name="expectedReport");
+assert sat.bom.entryCount() == expectedBom.entryCount();
+assert sat.bom.getEntry("T001").massPerUnit() == expectedBom.getEntry("T001").massPerUnit();
+assert sat.bom.getEntry("ANT002").massPerUnit() == expectedBom.getEntry("ANT002").massPerUnit();
+assert sat.bom.getEntry("ANT002").quantity() == expectedBom.getEntry("ANT002").quantity();
+assert sat.bom.declaredTotalMass() == expectedBom.declaredTotalMass();
+assert sat.comms.nodeCount() == expectedComms.nodeCount();
+assert sat.comms.linkCount() == expectedComms.linkCount();
+assert sat.comms.getNode("AntennaPrimary").partType() == expectedComms.getNode("AntennaPrimary").partType();
+assert sat.comms.getNode("AntennaBackup").role() == expectedComms.getNode("AntennaBackup").role();
+assert sat.comms.getLink("Controller", "AntennaBackup").protocol() == expectedComms.getLink("Controller", "AntennaBackup").protocol();
+assert sat.report.fieldValue("Actual Value") == expectedReport.fieldValue("Actual Value");
+assert sat.report.fieldValue("Status") == expectedReport.fieldValue("Status");
+
+saved = sat.save();
+assert saved == "saved";

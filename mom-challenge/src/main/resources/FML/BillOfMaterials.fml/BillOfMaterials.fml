@@ -1,0 +1,116 @@
+use org.openflexo.ta.json.JSONModelSlot as JSON;
+
+import org.openflexo.ta.json.model.JSONDocument;
+import org.openflexo.ta.json.model.JSONNode;
+import java.util.HashMap;
+import java.util.List;
+import java.lang.String;
+import java.lang.Double;
+
+/**
+ * The bill of materials of the systems engineer (bom.json), as it is. A BomEntry points at its object in the
+ * "components" array; quantity and mass per unit are read from, and written to, that object.
+ */
+@URI("http://openflexo.org/mom-challenge/FML/BillOfMaterials.fml")
+@Author("Openflexo")
+public model BillOfMaterials {
+
+	JSONDocument bom with JSONModelSlot();
+
+	create(required JSONDocument document) {
+		connect bom using document.resource;
+		this.synchronize();
+	}
+
+	public JSONNode componentsNode() {
+		return bom.rootNode.getNodeWithKey("components");
+	}
+
+	/** One BomEntry per object of the components array; returns how many there are. */
+	public int synchronize() {
+		JSONNode components = this.componentsNode();
+		for (int i = 0; i < components.children.size; i++) {
+			JSONNode node = components.getArrayElementAt(i);
+			if (this.getEntry(node.getNodeWithKey("type").node.asText) == null) {
+				BomEntry created = new BomEntry(node.getNodeWithKey("type").node.asText, node);
+			}
+		}
+		return this.entryCount();
+	}
+
+	public List<BomEntry> entries() {
+		return select BomEntry from this;
+	}
+
+	public int entryCount() {
+		List<BomEntry> all = select BomEntry from this;
+		return all.size;
+	}
+
+	public BomEntry getEntry(String type) {
+		return select unique BomEntry from this where (selected.type == type);
+	}
+
+	/** Append a component to the array, in the format of the file. */
+	public BomEntry addEntry(String type, int quantity, Double massPerUnit) {
+		JSONNode node = this.componentsNode().addArrayElement(new HashMap());
+		node.createNode("type", type);
+		node.createNode("quantity", quantity);
+		node.createNode("mass_kg_per_unit", massPerUnit);
+		return new BomEntry(type, node);
+	}
+
+	/** The derived value, as it should be: the sum of quantity x mass per unit. */
+	public Double computedTotalMass() {
+		Double total = 0.0;
+		for (BomEntry entry : select BomEntry from this) {
+			total = total + entry.quantity() * entry.massPerUnit();
+		}
+		return total;
+	}
+
+	/** The derived value, as the file holds it. */
+	public Double declaredTotalMass() {
+		return bom.rootNode.getNodeWithKey("calculated_total_mass_kg").node.asDouble;
+	}
+
+	public Double setDeclaredTotalMass(Double total) {
+		bom.rootNode.createNode("calculated_total_mass_kg", total);
+		return this.declaredTotalMass();
+	}
+
+	public String saveBom() {
+		bom.resource.save();
+		return bom.resource.getURI();
+	}
+
+	public concept BomEntry {
+
+		String type;
+		JSONNode node;
+
+		create(String aType, JSONNode aNode) {
+			type = aType;
+			node = aNode;
+		}
+
+		public int quantity() {
+			return node.getNodeWithKey("quantity").node.asInt;
+		}
+
+		public Double massPerUnit() {
+			return node.getNodeWithKey("mass_kg_per_unit").node.asDouble;
+		}
+
+		public Double setMassPerUnit(Double mass) {
+			node.createNode("mass_kg_per_unit", mass);
+			return this.massPerUnit();
+		}
+
+		delete() {
+		}
+	}
+
+	delete() {
+	}
+}
