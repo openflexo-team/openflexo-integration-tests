@@ -167,7 +167,6 @@ public class TestEMFCityViewsInFSContext extends OpenflexoProjectAtRunTimeTestCa
 		// Create View
 		CreateBasicVirtualModelInstance addView = CreateBasicVirtualModelInstance.actionType.makeNewAction(viewFolder, null, editor);
 		addView.setNewVirtualModelInstanceName("TestNewView");
-		addView.setNewVirtualModelInstanceTitle("A nice title for a new view");
 		addView.setVirtualModel(cityViewsViewPoint);
 		addView.doAction();
 		assertTrue(addView.hasActionExecutionSucceeded());
@@ -176,7 +175,6 @@ public class TestEMFCityViewsInFSContext extends OpenflexoProjectAtRunTimeTestCa
 		System.out.println(
 				"New view " + view + " created in " + ((FMLRTVirtualModelInstanceResource) view.getResource()).getIODelegate().toString());
 		assertEquals(addView.getNewVirtualModelInstanceName(), view.getName());
-		assertEquals(addView.getNewVirtualModelInstanceTitle(), view.getTitle());
 		assertEquals(addView.getVirtualModel(), cityViewsViewPoint);
 		assertTrue(((FMLRTVirtualModelInstanceResource) view.getResource()).getIODelegate().exists());
 
@@ -214,7 +212,6 @@ public class TestEMFCityViewsInFSContext extends OpenflexoProjectAtRunTimeTestCa
 		CreateBasicVirtualModelInstance createVirtualModelInstance = CreateBasicVirtualModelInstance.actionType.makeNewAction(view, null,
 				editor);
 		createVirtualModelInstance.setNewVirtualModelInstanceName("TestNewVirtualModel");
-		createVirtualModelInstance.setNewVirtualModelInstanceTitle("A nice title for a new virtual model instance");
 
 		VirtualModel cityView1VM = cityViewsViewPoint.getVirtualModelNamed("City1_View");
 		assertNotNull(cityView1VM);
@@ -229,7 +226,6 @@ public class TestEMFCityViewsInFSContext extends OpenflexoProjectAtRunTimeTestCa
 				+ ((FMLRTVirtualModelInstanceResource) newVirtualModelInstance.getResource()).getIODelegate().toString());
 		assertNotNull(newVirtualModelInstance);
 		assertEquals(createVirtualModelInstance.getNewVirtualModelInstanceName(), newVirtualModelInstance.getName());
-		assertEquals(createVirtualModelInstance.getNewVirtualModelInstanceTitle(), newVirtualModelInstance.getTitle());
 		assertEquals(createVirtualModelInstance.getVirtualModel(), cityView1VM);
 		assertTrue(((FMLRTVirtualModelInstanceResource) newVirtualModelInstance.getResource()).getIODelegate().exists());
 		assertEquals(reloadedProject.getDelegateResourceCenter(),

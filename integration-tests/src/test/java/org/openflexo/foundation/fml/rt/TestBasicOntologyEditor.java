@@ -142,7 +142,6 @@ public class TestBasicOntologyEditor extends OpenflexoProjectAtRunTimeTestCase {
 	public void test4CreateView() {
 		CreateBasicVirtualModelInstance addView = CreateBasicVirtualModelInstance.actionType.makeNewAction(vmiFolder, null, editor);
 		addView.setNewVirtualModelInstanceName("TestNewView");
-		addView.setNewVirtualModelInstanceTitle("A nice title for a new view");
 		addView.setVirtualModel(basicOntologyEditor);
 		addView.doAction();
 		assertTrue(addView.hasActionExecutionSucceeded());
@@ -151,7 +150,6 @@ public class TestBasicOntologyEditor extends OpenflexoProjectAtRunTimeTestCase {
 				+ ((FMLRTVirtualModelInstanceResource) newView.getResource()).getIODelegate().toString());
 		assertNotNull(newView);
 		assertEquals(addView.getNewVirtualModelInstanceName(), newView.getName());
-		assertEquals(addView.getNewVirtualModelInstanceTitle(), newView.getTitle());
 		assertEquals(addView.getVirtualModel(), basicOntologyEditor);
 		assertTrue(((FMLRTVirtualModelInstanceResource) newView.getResource()).getIODelegate().exists());
 	}
@@ -178,7 +176,6 @@ public class TestBasicOntologyEditor extends OpenflexoProjectAtRunTimeTestCase {
 	/*public void test6CreateVirtualModel() {
 		CreateVirtualModelInstance createVirtualModelInstance = CreateVirtualModelInstance.actionType.makeNewAction(view, null, editor);
 		createVirtualModelInstance.newVirtualModelInstanceName = "TestNewVirtualModel";
-		createVirtualModelInstance.newVirtualModelInstanceTitle = "A nice title for a new virtual model instance";
 		createVirtualModelInstance.virtualModel = basicOntologyEditor;
 		addView.doAction();
 		assertTrue(addView.hasActionExecutionSucceeded());

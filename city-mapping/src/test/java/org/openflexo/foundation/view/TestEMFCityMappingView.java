@@ -118,7 +118,6 @@ public class TestEMFCityMappingView extends OpenflexoProjectAtRunTimeTestCase {
 		// Create View
 		CreateBasicVirtualModelInstance addView = CreateBasicVirtualModelInstance.actionType.makeNewAction(viewFolder, null, editor);
 		addView.setNewVirtualModelInstanceName("TestNewView");
-		addView.setNewVirtualModelInstanceTitle("A nice title for a new view");
 		addView.setVirtualModel(cityMappingViewPoint);
 		addView.doAction();
 		assertTrue(addView.hasActionExecutionSucceeded());
@@ -127,7 +126,6 @@ public class TestEMFCityMappingView extends OpenflexoProjectAtRunTimeTestCase {
 				+ ((FMLRTVirtualModelInstanceResource) newView.getResource()).getIODelegate().toString());
 		assertNotNull(newView);
 		assertEquals(addView.getNewVirtualModelInstanceName(), newView.getName());
-		assertEquals(addView.getNewVirtualModelInstanceTitle(), newView.getTitle());
 		assertEquals(addView.getVirtualModel(), cityMappingViewPoint);
 		assertTrue(((FMLRTVirtualModelInstanceResource) newView.getResource()).getIODelegate().exists());
 
@@ -195,7 +193,6 @@ public class TestEMFCityMappingView extends OpenflexoProjectAtRunTimeTestCase {
 		System.out.println("New diagram " + newDiagram + " created in " + newDiagram.getResource().getFile());
 		assertNotNull(newDiagram);
 		assertEquals(createDiagram.getNewVirtualModelInstanceName(), newDiagram.getName());
-		assertEquals(createDiagram.getNewVirtualModelInstanceTitle(), newDiagram.getTitle());
 		assertEquals(createDiagram.getDiagramSpecification(), cityMappingViewPoint.getDefaultDiagramSpecification());
 		assertTrue(newDiagram.getResource().getFile().exists());
 		assertEquals(project, newDiagram.getResource().getProject());
